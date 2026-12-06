@@ -22,4 +22,25 @@ public interface SkuMapper extends BaseMapper<SkuEntity> {
               and available_qty >= #{quantity}
             """)
     int freezeAvailableQuantity(@Param("sku") String sku, @Param("quantity") int quantity);
+
+    @Update("""
+            update t_sku
+            set frozen_qty = frozen_qty - #{quantity},
+                consumed_qty = consumed_qty + #{quantity}
+            where sku = #{sku}
+              and delete_flag = 0
+              and frozen_qty >= #{quantity}
+            """)
+    int consumeFrozenQuantity(@Param("sku") String sku, @Param("quantity") int quantity);
+
+    /** 取消待支付订单时，将冻结库存原子转回可用库存。 */
+    @Update("""
+            update t_sku
+            set available_qty = available_qty + #{quantity},
+                frozen_qty = frozen_qty - #{quantity}
+            where sku = #{sku}
+              and delete_flag = 0
+              and frozen_qty >= #{quantity}
+            """)
+    int releaseFrozenQuantity(@Param("sku") String sku, @Param("quantity") int quantity);
 }

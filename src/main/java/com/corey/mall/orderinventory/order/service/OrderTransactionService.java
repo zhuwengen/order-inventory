@@ -63,15 +63,14 @@ class OrderTransactionService {
             throw new InsufficientStockException(request.sku());
         }
 
-        // The UPDATE above holds the target SKU row lock until this transaction completes.
-        // A non-zero training delay makes that lock lifetime visible during local exercises.
+        // 上面的库存更新会持有目标 SKU 行锁直到事务结束；训练延迟用于观察锁的持有时间。
         inventoryLockFaultInjector.pauseAfterInventoryLocked();
 
         SkuEntity sku = skuMapper.selectOne(new LambdaQueryWrapper<SkuEntity>()
                 .eq(SkuEntity::getSku, request.sku())
                 .eq(SkuEntity::getDeleteFlag, NOT_DELETED));
         if (sku == null) {
-            throw new IllegalStateException("SKU disappeared after inventory deduction: " + request.sku());
+            throw new IllegalStateException("扣减库存后未查询到 SKU：" + request.sku());
         }
 
         String orderCode = "ORD-" + UUID.randomUUID().toString().replace("-", "").toUpperCase();
@@ -79,9 +78,8 @@ class OrderTransactionService {
         OrderItemEntity orderItem = createOrderItem(orderCode, sku.getSku(), sku.getSkuName(), request.quantity());
 
         // 库存扣减、订单头和订单明细必须在同一事务中提交；任一写入失败会回滚全部修改。
-        requireSingleRow(orderMapper.insert(order), "Failed to create order");
-        requireSingleRow(orderItemMapper.insert(orderItem), "Failed to create order item");
-
+        requireSingleRow(orderMapper.insert(order), "创建订单失败");
+        requireSingleRow(orderItemMapper.insert(orderItem), "创建订单明细失败");
         return new CreateOrderResponse(orderCode, PENDING_PAYMENT_STATUS);
     }
 

@@ -8,26 +8,34 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @TableName("t_sku")
 public class SkuEntity {
 
+    /** SKU 记录主键。 */
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    /** 商品 SKU 编码。 */
     private String sku;
 
+    /** 商品名称。 */
     @TableField("sku_name")
     private String skuName;
 
+    /** 商品库存总量。 */
     @TableField("total_qty")
     private Long totalQty;
 
+    /** 可供新订单占用的库存数量。 */
     @TableField("available_qty")
     private Long availableQty;
 
+    /** 已完成支付并确认消耗的库存数量。 */
     @TableField("consumed_qty")
     private Long consumedQty;
 
+    /** 已分配给待支付订单的库存数量。 */
     @TableField("frozen_qty")
     private Long frozenQty;
 
+    /** 软删除标记，零表示有效。 */
     @TableField("delete_flag")
     private Integer deleteFlag;
 

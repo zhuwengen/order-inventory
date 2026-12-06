@@ -6,16 +6,16 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 public record CreateOrderRequest(
-        @NotBlank(message = "idempotencyKey must not be blank")
-        @Size(max = 64, message = "idempotencyKey must not exceed 64 characters")
+        @NotBlank(message = "幂等键不能为空")
+        @Size(max = 64, message = "幂等键长度不能超过 64 个字符")
         String idempotencyKey,
 
-        @NotBlank(message = "sku must not be blank")
-        @Size(max = 32, message = "sku must not exceed 32 characters")
+        @NotBlank(message = "SKU 不能为空")
+        @Size(max = 32, message = "SKU 长度不能超过 32 个字符")
         String sku,
 
-        @NotNull(message = "quantity is required")
-        @Positive(message = "quantity must be greater than zero")
+        @NotNull(message = "购买数量不能为空")
+        @Positive(message = "购买数量必须大于零")
         Integer quantity
 ) {
 }

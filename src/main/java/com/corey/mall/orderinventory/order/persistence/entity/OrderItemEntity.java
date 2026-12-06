@@ -10,24 +10,35 @@ import java.math.BigDecimal;
 @TableName("t_order_item")
 public class OrderItemEntity {
 
+    /** 订单明细记录主键。 */
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    /** 所属订单号。 */
     @TableField("order_code")
     private String orderCode;
 
+    /** 商品 SKU 编码。 */
     private String sku;
 
+    /** 创建订单时记录的商品名称快照。 */
     @TableField("sku_name")
     private String skuName;
 
+    /** 商品原始单价，单位为元。 */
     @TableField("original_unit_price")
     private BigDecimal originalUnitPrice;
 
+    /** 商品优惠后的实际单价，单位为元。 */
     @TableField("actual_unit_price")
     private BigDecimal actualUnitPrice;
 
+    /** 本订单购买的商品数量。 */
     private Integer quantity;
+
+    /** 软删除标记，零表示有效。 */
+    @TableField("delete_flag")
+    private Integer deleteFlag;
 
     public Long getId() {
         return id;
@@ -79,6 +90,10 @@ public class OrderItemEntity {
 
     public Integer getQuantity() {
         return quantity;
+    }
+
+    public Integer getDeleteFlag() {
+        return deleteFlag;
     }
 
     public void setQuantity(Integer quantity) {

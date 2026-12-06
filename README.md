@@ -140,7 +140,38 @@ Remove-Item Env:TRAINING_INVENTORY_LOCK_DELAY -ErrorAction SilentlyContinue
 Remove-Item Env:SPRING_PROFILES_ACTIVE -ErrorAction SilentlyContinue
 ```
 
-## 8. 常见问题与排查
+## 8. 取消待支付订单
+
+取消入口：`POST /api/orders/{orderCode}/cancel`。成功后返回订单号和 `CANCELLED` 状态；重复取消幂等返回同一结果。已支付订单返回 HTTP 409，找不到订单返回 HTTP 404。取消状态更新与冻结库存释放在同一本地事务中完成。
+
+支付回调和取消操作都会先锁定同一订单行，再执行状态迁移。并发时只有一个操作能从待支付状态成功迁移：支付先成功则库存转为已消耗、取消返回冲突；取消先成功则冻结库存回到可用，之后到达的支付通知记录为需要人工处理，不会把订单改成已支付。
+
+## 9. 模拟支付成功回调
+
+支付回调入口：`POST /api/payments/callback`。该入口当前用于本地训练，不包含真实支付平台签名验签。
+
+```json
+{
+  "paymentPlatform": "MOCK",
+  "platformTransactionNo": "PAY-TEST-001",
+  "orderCode": "替换为待支付订单号",
+  "amount": 0,
+  "currency": "CNY",
+  "platformPaidAt": "2026-12-06T15:00:00"
+}
+```
+
+`amount` 必须等于订单的 `pay_price`。当前创建订单接口尚未实现定价，训练订单金额为 `0`，因此本地模拟回调用 `0`。真实支付业务必须先完成订单定价并启用平台验签。
+
+成功受理后返回 `{"code":"ACK","message":"回调已接收"}`。相同平台和平台交易号重复提交会幂等确认。支付事实先写入 `t_payment`，订单状态和冻结库存转已消耗在同一事务更新，最后将支付处理状态改为 `COMPLETED`。本地业务处理失败时支付记录转为 `MANUAL_REQUIRED`，订单库存事务回滚。
+
+V3 迁移新增 `t_payment` 和订单 `payment_id`。启动前应确认本地 MySQL 连接正确，Flyway 会自动执行未应用迁移。
+
+## 10. 常见问题与排查
+
+### 日志格式
+
+业务代码通过 SLF4J 记录日志，Logback 配置位于 `src/main/resources/logback-spring.xml`。本地控制台日志使用 UTF-8 编码，并按时间、级别、线程和类名输出；业务日志正文使用中文和参数化占位符。
 
 ### 无法连接 MySQL
 

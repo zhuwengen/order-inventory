@@ -5,11 +5,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 
-/**
- * Training-only fault injection placed immediately after the inventory row is updated.
- * The default delay is zero, so normal application behavior is unchanged unless the
- * training property is explicitly enabled.
- */
+/** 仅供训练使用，在库存行更新后暂停以便观察行锁；默认延迟为零，不影响正常运行。 */
 @Component
 class InventoryLockFaultInjector {
 
@@ -29,7 +25,7 @@ class InventoryLockFaultInjector {
             Thread.sleep(delay.toMillis());
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Inventory lock fault injection was interrupted", exception);
+            throw new IllegalStateException("库存锁训练暂停被中断", exception);
         }
     }
 }
