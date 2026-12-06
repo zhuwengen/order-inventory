@@ -2,20 +2,39 @@ spring:
   application:
     name: order-inventory
   datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
     url: "jdbc:mysql://localhost:3306/order_inventory?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
     username: root
     password: root
     driver-class-name: com.mysql.cj.jdbc.Driver
+    druid:
+      initial-size: 2
+      min-idle: 2
+      max-active: 10
+      max-wait: 3000
+      validation-query: SELECT 1
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+      filter:
+        stat:
+          enabled: true
+          slow-sql-millis: 500
+          log-slow-sql: true
   flyway:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: false
 
+training:
+  fault:
+    inventory-lock-delay: ${TRAINING_INVENTORY_LOCK_DELAY:0ms}
+
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics
     endpoint:
       health:
         show-details: always

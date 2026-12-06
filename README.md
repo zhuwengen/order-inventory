@@ -2,9 +2,7 @@
 
 ## 1. 项目简介
 
-Order Inventory 是一个基于 Spring Boot 的订单与库存服务项目。目前已完成基础工程配置，包括 Web MVC、MySQL 数据源、Flyway 数据库迁移和 Actuator 健康检查。
-
-当前源码仅包含应用启动类和上下文加载测试；业务接口、订单及库存领域功能尚未实现。
+Order Inventory 是一个基于 Spring Boot 的订单与库存服务项目，包含订单创建、库存冻结、幂等处理、MySQL/Flyway、Druid 连接池和 Actuator 指标。
 
 ## 2. 技术环境
 
@@ -13,6 +11,7 @@ Order Inventory 是一个基于 Spring Boot 的订单与库存服务项目。目
 - Maven Wrapper（推荐使用项目内的 `mvnw.cmd`，无需单独安装 Maven）
 - Spring Web MVC
 - Spring JDBC
+- Druid 1.2.28
 - MySQL Connector/J
 - Flyway 与 `flyway-mysql`
 - Spring Boot Actuator
@@ -100,9 +99,48 @@ Invoke-RestMethod http://localhost:8080/actuator/health
 }
 ```
 
-项目只暴露了 `health` Actuator 端点，因此可通过浏览器或 HTTP 客户端访问 `http://localhost:8080/actuator/health`。健康检查详情被配置为显示；响应中可能包含数据库组件的状态。
+项目暴露了 `health` 和 `metrics` Actuator 端点。Druid 训练指标包括：
 
-## 7. 常见问题与排查
+- `druid.connections.active`：正在使用的连接数
+- `druid.connections.idle`：空闲连接数
+- `druid.connections.max`：最大连接数
+- `druid.connections.waiting`：等待获取连接的线程数
+- `druid.wait.count`：累计等待次数
+- `druid.wait.millis`：累计等待时长
+
+例如查看当前活跃连接数：
+
+```powershell
+Invoke-RestMethod http://localhost:8080/actuator/metrics/druid.connections.active
+```
+
+## 7. 库存行锁故障注入训练
+
+故障注入点位于库存原子 `UPDATE` 成功之后、事务提交之前。此时目标 SKU 行锁已经确定被当前事务持有，延迟不会混入“请求还未拿到锁”的歧义。
+
+默认延迟为 `0ms`，不会影响正常运行。按下面方式启动可注入 2 秒停顿：
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'local'
+$env:TRAINING_INVENTORY_LOCK_DELAY = '2s'
+.\mvnw.cmd spring-boot:run
+```
+
+向同一个 SKU 并发发起订单请求时，重点观察：
+
+1. 第一条请求持有库存行锁并在事务内停顿。
+2. 后续最多 9 条请求占用连接并等待同一行锁。
+3. 再后续请求等待 Druid 连接，`druid.connections.waiting` 上升。
+4. 将 `max-active` 从 10 增加到 20 只会把更多等待转移到 MySQL，不会消除热点行锁。
+
+训练结束后停止应用，并清除本次终端中的变量：
+
+```powershell
+Remove-Item Env:TRAINING_INVENTORY_LOCK_DELAY -ErrorAction SilentlyContinue
+Remove-Item Env:SPRING_PROFILES_ACTIVE -ErrorAction SilentlyContinue
+```
+
+## 8. 常见问题与排查
 
 ### 无法连接 MySQL
 

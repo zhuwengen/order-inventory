@@ -26,11 +26,17 @@ class OrderTransactionService {
     private final SkuMapper skuMapper;
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
+    private final InventoryLockFaultInjector inventoryLockFaultInjector;
 
-    OrderTransactionService(SkuMapper skuMapper, OrderMapper orderMapper, OrderItemMapper orderItemMapper) {
+    OrderTransactionService(
+            SkuMapper skuMapper,
+            OrderMapper orderMapper,
+            OrderItemMapper orderItemMapper,
+            InventoryLockFaultInjector inventoryLockFaultInjector) {
         this.skuMapper = skuMapper;
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
+        this.inventoryLockFaultInjector = inventoryLockFaultInjector;
     }
 
     Optional<CreateOrderResponse> findByIdempotencyKey(String idempotencyKey) {
@@ -56,6 +62,10 @@ class OrderTransactionService {
         if (updatedRows != 1) {
             throw new InsufficientStockException(request.sku());
         }
+
+        // The UPDATE above holds the target SKU row lock until this transaction completes.
+        // A non-zero training delay makes that lock lifetime visible during local exercises.
+        inventoryLockFaultInjector.pauseAfterInventoryLocked();
 
         SkuEntity sku = skuMapper.selectOne(new LambdaQueryWrapper<SkuEntity>()
                 .eq(SkuEntity::getSku, request.sku())
