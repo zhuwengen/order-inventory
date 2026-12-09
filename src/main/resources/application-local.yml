@@ -38,3 +38,7 @@ management:
     endpoint:
       health:
         show-details: always
+
+logging:
+  level:
+    com.corey.mall.orderinventory.order.persistence.mapper: DEBUG

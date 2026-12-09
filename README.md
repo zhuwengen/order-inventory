@@ -146,6 +146,8 @@ Remove-Item Env:SPRING_PROFILES_ACTIVE -ErrorAction SilentlyContinue
 
 支付回调和取消操作都会先锁定同一订单行，再执行状态迁移。并发时只有一个操作能从待支付状态成功迁移：支付先成功则库存转为已消耗、取消返回冲突；取消先成功则冻结库存回到可用，之后到达的支付通知记录为需要人工处理，不会把订单改成已支付。
 
+超时关单由定时扫描复用同一个取消事务。扫描默认关闭，避免启动应用时批量处理已有待支付订单。确认测试数据后，可通过启动参数启用并缩短阈值，例如 `--order.payment-timeout.enabled=true --order.payment-timeout.timeout=PT2M --order.payment-timeout.scan-interval=PT5S`。扫描按创建时间处理待支付订单，默认每批最多 100 条；支付成功的订单不会被关闭。
+
 ## 9. 模拟支付成功回调
 
 支付回调入口：`POST /api/payments/callback`。该入口当前用于本地训练，不包含真实支付平台签名验签。

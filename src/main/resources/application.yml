@@ -28,6 +28,13 @@ training:
   fault:
     inventory-lock-delay: ${TRAINING_INVENTORY_LOCK_DELAY:0ms}
 
+order:
+  payment-timeout:
+    enabled: true
+    timeout: PT2M
+    scan-interval: PT5S
+    batch-size: 100
+
 management:
   endpoints:
     web:
