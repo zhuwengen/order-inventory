@@ -1,4 +1,4 @@
-package com.corey.mall.orderinventory.order.service;
+package com.corey.mall.orderinventory.order.support;
 
 import org.junit.jupiter.api.Test;
 

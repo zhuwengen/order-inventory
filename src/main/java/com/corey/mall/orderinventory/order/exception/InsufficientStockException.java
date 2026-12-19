@@ -1,4 +1,4 @@
-package com.corey.mall.orderinventory.order.service;
+package com.corey.mall.orderinventory.order.exception;
 
 public class InsufficientStockException extends RuntimeException {
 

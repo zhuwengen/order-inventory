@@ -1,4 +1,4 @@
-package com.corey.mall.orderinventory.order.service;
+package com.corey.mall.orderinventory.order.exception;
 
 /** 包含稳定错误码与 HTTP 状态的中文订单取消异常。 */
 public class OrderCancellationException extends RuntimeException {

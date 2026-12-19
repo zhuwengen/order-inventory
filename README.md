@@ -114,6 +114,22 @@ Invoke-RestMethod http://localhost:8080/actuator/health
 Invoke-RestMethod http://localhost:8080/actuator/metrics/druid.connections.active
 ```
 
+### 创建订单与幂等重试
+
+`POST /api/orders` 每次创建单个 SKU 的订单。客户端为每笔新订单生成一个未使用过的 `idempotencyKey`，超时重试时保留原键、`sku` 和 `quantity`。
+
+- 同键、同 SKU、同数量返回 HTTP 200、原订单号和当前状态，库存只冻结一次。
+- 同键但更换 SKU 或购买数量时，接口返回 HTTP 409。客户端应核对原请求，停止自动重试。仅当用户确认要另下一单时才使用新键。
+
+```json
+{
+  "code": "IDEMPOTENCY_KEY_CONFLICT",
+  "message": "幂等键与原请求参数不一致"
+}
+```
+
+库存不足同样返回 HTTP 409，业务码为 `INSUFFICIENT_STOCK`，调用方应根据 `code` 区分原因。
+
 ## 7. 库存行锁故障注入训练
 
 故障注入点位于库存原子 `UPDATE` 成功之后、事务提交之前。此时目标 SKU 行锁已经确定被当前事务持有，延迟不会混入“请求还未拿到锁”的歧义。

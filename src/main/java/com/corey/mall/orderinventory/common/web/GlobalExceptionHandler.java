@@ -3,8 +3,9 @@ package com.corey.mall.orderinventory.common.web;
 import com.corey.mall.orderinventory.common.error.ApiErrorResponse;
 import com.corey.mall.orderinventory.common.error.BusinessErrorCode;
 import com.corey.mall.orderinventory.common.logging.LogPrintUtil;
-import com.corey.mall.orderinventory.order.service.InsufficientStockException;
-import com.corey.mall.orderinventory.order.service.OrderCancellationException;
+import com.corey.mall.orderinventory.order.exception.IdempotencyKeyConflictException;
+import com.corey.mall.orderinventory.order.exception.InsufficientStockException;
+import com.corey.mall.orderinventory.order.exception.OrderCancellationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,13 @@ public class GlobalExceptionHandler {
         BusinessErrorCode errorCode = BusinessErrorCode.INSUFFICIENT_STOCK;
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(new ApiErrorResponse(errorCode.getCode(), errorCode.getDefaultMessage()));
+    }
+
+    /** 同键异参返回独立的冲突码，便于调用方停止重试并检查请求。 */
+    @ExceptionHandler(IdempotencyKeyConflictException.class)
+    public ResponseEntity<ApiErrorResponse> handleIdempotencyKeyConflict(IdempotencyKeyConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiErrorResponse(BusinessErrorCode.IDEMPOTENCY_KEY_CONFLICT.getCode(), exception.getMessage()));
     }
 
     /** 将订单取消失败转换为稳定错误码和中文提示。 */

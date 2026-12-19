@@ -1,4 +1,4 @@
-package com.corey.mall.orderinventory.order.service;
+package com.corey.mall.orderinventory.order.support;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -7,7 +7,7 @@ import java.time.Duration;
 
 /** 仅供训练使用，在库存行更新后暂停以便观察行锁；默认延迟为零，不影响正常运行。 */
 @Component
-class InventoryLockFaultInjector {
+public class InventoryLockFaultInjector {
 
     private final Duration delay;
 
@@ -16,7 +16,7 @@ class InventoryLockFaultInjector {
         this.delay = delay;
     }
 
-    void pauseAfterInventoryLocked() {
+    public void pauseAfterInventoryLocked() {
         if (delay.isZero() || delay.isNegative()) {
             return;
         }

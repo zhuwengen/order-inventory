@@ -1,6 +1,7 @@
 package com.corey.mall.orderinventory.order.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.corey.mall.orderinventory.order.exception.PaymentProcessingException;
 import com.corey.mall.orderinventory.order.persistence.entity.OrderEntity;
 import com.corey.mall.orderinventory.order.persistence.entity.OrderItemEntity;
 import com.corey.mall.orderinventory.order.persistence.entity.PaymentEntity;

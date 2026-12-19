@@ -1,4 +1,4 @@
-package com.corey.mall.orderinventory.common;
+package com.corey.mall.orderinventory.common.metrics;
 
 import com.alibaba.druid.pool.DruidDataSource;
 import io.micrometer.core.instrument.Gauge;

@@ -3,12 +3,15 @@ package com.corey.mall.orderinventory.order.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.corey.mall.orderinventory.order.api.CreateOrderRequest;
 import com.corey.mall.orderinventory.order.api.CreateOrderResponse;
+import com.corey.mall.orderinventory.order.exception.IdempotencyKeyConflictException;
+import com.corey.mall.orderinventory.order.exception.InsufficientStockException;
 import com.corey.mall.orderinventory.order.persistence.entity.OrderEntity;
 import com.corey.mall.orderinventory.order.persistence.entity.OrderItemEntity;
 import com.corey.mall.orderinventory.order.persistence.entity.SkuEntity;
 import com.corey.mall.orderinventory.order.persistence.mapper.OrderItemMapper;
 import com.corey.mall.orderinventory.order.persistence.mapper.OrderMapper;
 import com.corey.mall.orderinventory.order.persistence.mapper.SkuMapper;
+import com.corey.mall.orderinventory.order.support.InventoryLockFaultInjector;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,20 +42,30 @@ class OrderTransactionService {
         this.inventoryLockFaultInjector = inventoryLockFaultInjector;
     }
 
-    Optional<CreateOrderResponse> findByIdempotencyKey(String idempotencyKey) {
+    /** 仅在幂等键未使用时返回空。已使用的键必须对应相同的 SKU 和购买数量。 */
+    Optional<CreateOrderResponse> findReplayableOrder(CreateOrderRequest request) {
         // 幂等键受数据库全局唯一索引约束，因此回读不能排除软删除订单，否则重复请求会触发重复键异常。
         OrderEntity order = orderMapper.selectOne(new LambdaQueryWrapper<OrderEntity>()
-                .eq(OrderEntity::getIdempotencyKey, idempotencyKey));
-        return Optional.ofNullable(order)
-                .map(existingOrder -> new CreateOrderResponse(
-                        existingOrder.getOrderCode(),
-                        toOrderStatus(existingOrder.getOrderStatus())
-                ));
+                .eq(OrderEntity::getIdempotencyKey, request.idempotencyKey()));
+        if (order == null) {
+            return Optional.empty();
+        }
+
+        // 当前每单只有一条明细，按下单时的快照校验，SKU 比较规则与库存查询一致。
+        boolean matches = orderItemMapper.exists(new LambdaQueryWrapper<OrderItemEntity>()
+                .eq(OrderItemEntity::getOrderCode, order.getOrderCode())
+                .eq(OrderItemEntity::getSku, request.sku())
+                .eq(OrderItemEntity::getQuantity, request.quantity()));
+        if (!matches) {
+            throw new IdempotencyKeyConflictException();
+        }
+        return Optional.of(new CreateOrderResponse(order.getOrderCode(), toOrderStatus(order.getOrderStatus())));
     }
 
+    /** 在冻结库存前再次校验幂等键，确保冻结、订单和明细在同一个事务中提交。 */
     @Transactional
     public CreateOrderResponse createOrder(CreateOrderRequest request) {
-        Optional<CreateOrderResponse> existingOrder = findByIdempotencyKey(request.idempotencyKey());
+        Optional<CreateOrderResponse> existingOrder = findReplayableOrder(request);
         if (existingOrder.isPresent()) {
             return existingOrder.get();
         }
