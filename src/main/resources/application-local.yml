@@ -1,44 +1,22 @@
+# 本地开发与调试配置。连接池参数、超时关单和训练开关沿用 application.yml。
 spring:
-  application:
-    name: order-inventory
   datasource:
-    type: com.alibaba.druid.pool.DruidDataSource
+    # 本地训练库。启动前确认目标库，下面的 Flyway 开关会启用数据库迁移。
     url: "jdbc:mysql://localhost:3306/order_inventory?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
     username: root
     password: root
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    druid:
-      initial-size: 2
-      min-idle: 2
-      max-active: 10
-      max-wait: 3000
-      validation-query: SELECT 1
-      test-while-idle: true
-      test-on-borrow: false
-      test-on-return: false
-      filter:
-        stat:
-          enabled: true
-          slow-sql-millis: 500
-          log-slow-sql: true
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
-    baseline-on-migrate: false
 
-training:
-  fault:
-    inventory-lock-delay: ${TRAINING_INVENTORY_LOCK_DELAY:0ms}
+  flyway:
+    # 启动时执行 db/migration 中尚未应用的版本化脚本。
+    enabled: true
 
 management:
-  endpoints:
-    web:
-      exposure:
-        include: health,metrics
-    endpoint:
-      health:
-        show-details: always
+  endpoint:
+    health:
+      # 本地排查数据库等组件的健康状态时显示详细信息。
+      show-details: always
 
 logging:
   level:
+    # 打印订单 Mapper 的 SQL 和参数。压测时可临时调至 INFO，减少日志开销。
     com.corey.mall.orderinventory.order.persistence.mapper: DEBUG

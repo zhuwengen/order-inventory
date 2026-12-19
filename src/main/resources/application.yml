@@ -1,45 +1,61 @@
+# 公共配置。IDEA 的 VM options 加 -Dspring.profiles.active=local 后会叠加本地配置。
 spring:
   application:
     name: order-inventory
+
   datasource:
+    # 本地连接信息见 application-local.yml，其他环境通过 SPRING_DATASOURCE_URL、
+    # SPRING_DATASOURCE_USERNAME 和 SPRING_DATASOURCE_PASSWORD 提供连接信息。
     type: com.alibaba.druid.pool.DruidDataSource
-    url: "jdbc:mysql://localhost:3306/order_inventory?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
-    username: root
-    password: root
     driver-class-name: com.mysql.cj.jdbc.Driver
     druid:
+      # 启动时建立 2 个连接，运行期间保留至少 2 个空闲连接。
       initial-size: 2
       min-idle: 2
+      # 连接池最多同时借出 10 个连接。池满时最多等 3000 毫秒获取连接。
+      # 该等待上限不控制 MySQL 行锁等待或 HTTP 请求超时。
       max-active: 10
       max-wait: 3000
+
+      # 借用空闲较久的连接时检查有效性，避免每次借出、归还都执行探测 SQL。
       validation-query: SELECT 1
       test-while-idle: true
       test-on-borrow: false
       test-on-return: false
+
+      # 统计 SQL 执行耗时，慢 SQL 日志阈值为 500 毫秒。
       filter:
         stat:
           enabled: true
           slow-sql-millis: 500
           log-slow-sql: true
-    flyway:
-      enabled: false
 
-training:
-  fault:
-    inventory-lock-delay: ${TRAINING_INVENTORY_LOCK_DELAY:0ms}
+  flyway:
+    # 默认不在启动时迁移数据库，由需要迁移的环境显式开启。
+    enabled: false
+    locations: classpath:db/migration
+    # 遇到已有表但没有 Flyway 历史记录的库时，不自动建立基线。
+    baseline-on-migrate: false
 
 order:
   payment-timeout:
+    # 自动取消超时待支付订单并释放冻结库存。压测期间可用 --order.payment-timeout.enabled=false 关闭。
     enabled: true
+    # 从订单创建时间起算，待支付满 2 分钟后进入扫描范围。
     timeout: PT2M
+    # 每轮扫描结束 5 秒后再启动下一轮，每轮最多处理 100 笔。
     scan-interval: PT5S
     batch-size: 100
+
+training:
+  fault:
+    # 仅用于行锁实验。冻结库存后在事务内暂停，期间仍持有行锁。
+    # 设置 TRAINING_INVENTORY_LOCK_DELAY=2s 可复现实验，正常运行和性能基线保持 0ms。
+    inventory-lock-delay: ${TRAINING_INVENTORY_LOCK_DELAY:0ms}
 
 management:
   endpoints:
     web:
       exposure:
+        # 通过 HTTP 开放健康检查和指标查询，包括 druid.connections.* 和 druid.wait.*。
         include: health,metrics
-    endpoint:
-      health:
-        show-details: always
