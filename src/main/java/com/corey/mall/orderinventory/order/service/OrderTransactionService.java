@@ -12,6 +12,7 @@ import com.corey.mall.orderinventory.order.persistence.mapper.OrderItemMapper;
 import com.corey.mall.orderinventory.order.persistence.mapper.OrderMapper;
 import com.corey.mall.orderinventory.order.persistence.mapper.SkuMapper;
 import com.corey.mall.orderinventory.order.support.InventoryLockFaultInjector;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,16 +31,20 @@ class OrderTransactionService {
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final InventoryLockFaultInjector inventoryLockFaultInjector;
+    private final ApplicationEventPublisher events;
 
+    /** 注入订单事务所需组件，库存事件由监听器在事务提交后处理。 */
     OrderTransactionService(
             SkuMapper skuMapper,
             OrderMapper orderMapper,
             OrderItemMapper orderItemMapper,
-            InventoryLockFaultInjector inventoryLockFaultInjector) {
+            InventoryLockFaultInjector inventoryLockFaultInjector,
+            ApplicationEventPublisher events) {
         this.skuMapper = skuMapper;
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.inventoryLockFaultInjector = inventoryLockFaultInjector;
+        this.events = events;
     }
 
     /** 仅在幂等键未使用时返回空。已使用的键必须对应相同的 SKU 和购买数量。 */
@@ -93,6 +98,7 @@ class OrderTransactionService {
         // 库存扣减、订单头和订单明细必须在同一事务中提交；任一写入失败会回滚全部修改。
         requireSingleRow(orderMapper.insert(order), "创建订单失败");
         requireSingleRow(orderItemMapper.insert(orderItem), "创建订单明细失败");
+        events.publishEvent(new AvailableStockChanged(sku.getSku()));
         return new CreateOrderResponse(orderCode, PENDING_PAYMENT_STATUS);
     }
 

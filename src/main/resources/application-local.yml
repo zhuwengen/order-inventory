@@ -9,6 +9,16 @@ spring:
   flyway:
     # 启动时执行 db/migration 中尚未应用的版本化脚本。
     enabled: true
+  data:
+    redis:
+      # 本地 Docker Redis 服务地址
+      host: 127.0.0.1
+      # Redis 服务端口
+      port: 6379
+      # Redis 认证密码，通过环境变量注入
+      password: root
+      # 使用的逻辑数据库编号
+      database: 0
 
 management:
   endpoint:

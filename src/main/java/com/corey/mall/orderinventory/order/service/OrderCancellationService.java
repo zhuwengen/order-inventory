@@ -8,6 +8,7 @@ import com.corey.mall.orderinventory.order.persistence.entity.OrderItemEntity;
 import com.corey.mall.orderinventory.order.persistence.mapper.OrderItemMapper;
 import com.corey.mall.orderinventory.order.persistence.mapper.OrderMapper;
 import com.corey.mall.orderinventory.order.persistence.mapper.SkuMapper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,13 +26,15 @@ public class OrderCancellationService {
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final SkuMapper skuMapper;
+    private final ApplicationEventPublisher events;
 
     /** 注入订单、订单明细和库存数据访问对象。 */
     public OrderCancellationService(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
-                                    SkuMapper skuMapper) {
+                                    SkuMapper skuMapper, ApplicationEventPublisher events) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.skuMapper = skuMapper;
+        this.events = events;
     }
 
     /** 锁定订单后取消待支付订单，并在同一事务中释放全部明细库存。 */
@@ -65,6 +68,7 @@ public class OrderCancellationService {
             if (skuMapper.releaseFrozenQuantity(item.getSku(), item.getQuantity()) != 1) {
                 throw new OrderCancellationException("FROZEN_STOCK_MISMATCH", "冻结库存不足，无法取消订单", 500);
             }
+            events.publishEvent(new AvailableStockChanged(item.getSku()));
         }
         return new CancelOrderResponse(orderCode, "CANCELLED");
     }

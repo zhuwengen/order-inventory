@@ -1,5 +1,17 @@
 # 公共配置。IDEA 的 VM options 加 -Dspring.profiles.active=local 后会叠加本地配置。
 spring:
+  task:
+    scheduling:
+      pool:
+        # 缓存重试与超时关单分开调度，Redis 故障时避免拖住关单。
+        size: 2
+  data:
+    redis:
+      # Redis 只加速展示查询。连接地址和密码沿用 SPRING_DATA_REDIS_* 环境变量。
+      connect-timeout: 500ms
+      timeout: 500ms
+      repositories:
+        enabled: false
   application:
     name: order-inventory
 
@@ -48,12 +60,21 @@ order:
     batch-size: 100
 
 training:
+  stock-cache:
+    # 使用独立的训练 Redis。关闭后直接查库并暂停缓存失效任务。
+    enabled: ${TRAINING_STOCK_CACHE_ENABLED:true}
+    # 每轮结束后间隔 1 秒，最多取 20 条已到期的任务。
+    scan-interval: PT1S
   fault:
     # 仅用于行锁实验。冻结库存后在事务内暂停，期间仍持有行锁。
     # 设置 TRAINING_INVENTORY_LOCK_DELAY=2s 可复现实验，正常运行和性能基线保持 0ms。
     inventory-lock-delay: ${TRAINING_INVENTORY_LOCK_DELAY:0ms}
 
 management:
+  health:
+    redis:
+      # 展示缓存不可用时仍可查库和下单，避免可选组件改变原有健康状态。
+      enabled: false
   endpoints:
     web:
       exposure:
